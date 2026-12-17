@@ -19,7 +19,7 @@ python3 -m venv .venv
 cd frontend && npm install
 ```
 
-Add a `GROQ_API_KEY` to `.env` to use the reranking page. The default `GROQ_RERANK_MODEL` is `openai/gpt-oss-20b`; override it only with a model enabled for your Groq account. Embeddings are generated locally with the configurable Hugging Face sentence-transformer model.
+Add `GROQ_API_KEY` to `.env` to use the reranking page with the default `groq` provider (`GROQ_RERANK_MODEL` defaults to `openai/gpt-oss-20b`). To use another provider, set `RERANK_PROVIDER` (`groq`, `openai`, or `anthropic`), `RERANK_MODEL`, and the matching API key (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`), and install its optional LangChain package (`langchain-openai` or `langchain-anthropic`). Embeddings are generated locally with the configurable Hugging Face sentence-transformer model.
 
 ## Run locally
 

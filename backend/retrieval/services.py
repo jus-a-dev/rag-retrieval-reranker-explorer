@@ -69,10 +69,72 @@ def retrieve(documents, query, top_k, model=None):
     return {"query_position": positions[0], "results": results, "total_documents": len(documents)}
 
 
+_DEFAULT_RERANK_MODELS = {
+    "groq": "openai/gpt-oss-20b",
+    "openai": "gpt-4o-mini",
+    "anthropic": "claude-3-5-haiku-latest",
+}
+
+
+def _build_rerank_llm():
+    provider = (os.environ.get("RERANK_PROVIDER") or getattr(settings, "RERANK_PROVIDER", "groq")).strip().lower()
+    explicit_model = (os.environ.get("RERANK_MODEL") or getattr(settings, "RERANK_MODEL", "")).strip()
+
+    if provider == "groq":
+        api_key = os.environ.get("GROQ_API_KEY")
+        if not api_key:
+            raise ProviderError("Missing GROQ_API_KEY for rerank provider 'groq'.")
+        model = explicit_model or os.environ.get("GROQ_RERANK_MODEL") or settings.GROQ_RERANK_MODEL
+        try:
+            from langchain_groq import ChatGroq
+        except ImportError as exc:
+            raise ProviderError("langchain-groq is not installed. Install it to use RERANK_PROVIDER=groq.") from exc
+        return ChatGroq(
+            model=model,
+            api_key=api_key,
+            temperature=0,
+            model_kwargs={"response_format": {"type": "json_object"}},
+        )
+
+    if provider == "openai":
+        api_key = os.environ.get("OPENAI_API_KEY")
+        if not api_key:
+            raise ProviderError("Missing OPENAI_API_KEY for rerank provider 'openai'.")
+        model = explicit_model or _DEFAULT_RERANK_MODELS["openai"]
+        try:
+            from langchain_openai import ChatOpenAI
+        except ImportError as exc:
+            raise ProviderError("langchain-openai is not installed. Install it to use RERANK_PROVIDER=openai.") from exc
+        return ChatOpenAI(
+            model=model,
+            api_key=api_key,
+            temperature=0,
+            model_kwargs={"response_format": {"type": "json_object"}},
+        )
+
+    if provider == "anthropic":
+        api_key = os.environ.get("ANTHROPIC_API_KEY")
+        if not api_key:
+            raise ProviderError("Missing ANTHROPIC_API_KEY for rerank provider 'anthropic'.")
+        model = explicit_model or _DEFAULT_RERANK_MODELS["anthropic"]
+        try:
+            from langchain_anthropic import ChatAnthropic
+        except ImportError as exc:
+            raise ProviderError(
+                "langchain-anthropic is not installed. Install it to use RERANK_PROVIDER=anthropic."
+            ) from exc
+        return ChatAnthropic(
+            model=model,
+            api_key=api_key,
+            temperature=0,
+        )
+
+    raise ProviderError(f"Unsupported rerank provider: {provider!r}. Expected 'groq', 'openai', or 'anthropic'.")
+
+
 def rerank(query, results, llm=None):
-    api_key = os.environ.get("GROQ_API_KEY")
-    if not api_key and llm is None:
-        raise ProviderError(RERANK_UNAVAILABLE_MESSAGE)
+    if llm is None:
+        llm = _build_rerank_llm()
 
     candidates = [{"id": item["id"], "document": item["document"]} for item in results]
     prompt = (
@@ -82,15 +144,6 @@ def rerank(query, results, llm=None):
         f"Query: {query}\nCandidates: {json.dumps(candidates)}"
     )
     try:
-        if llm is None:
-            from langchain_groq import ChatGroq
-
-            llm = ChatGroq(
-                model=settings.GROQ_RERANK_MODEL,
-                api_key=api_key,
-                temperature=0,
-                model_kwargs={"response_format": {"type": "json_object"}},
-            )
         completion = llm.invoke(prompt)
         payload = json.loads(
             completion.content if isinstance(completion.content, str) else json.dumps(completion.content)
@@ -101,14 +154,14 @@ def rerank(query, results, llm=None):
     rankings = payload.get("rankings")
     expected_ids = {item["id"] for item in results}
     if not isinstance(rankings, list) or len(rankings) != len(results):
-        raise ProviderError("Groq returned an incomplete reranking response.")
+        raise ProviderError("Reranker returned an incomplete reranking response.")
     scores = {}
     for ranking in rankings:
         if not isinstance(ranking, dict) or ranking.get("id") not in expected_ids or ranking["id"] in scores:
-            raise ProviderError("Groq returned invalid candidate identifiers.")
+            raise ProviderError("Reranker returned invalid candidate identifiers.")
         score = ranking.get("score")
         if not isinstance(score, (int, float)) or isinstance(score, bool) or not 0 <= score <= 100:
-            raise ProviderError("Groq returned an invalid relevance score.")
+            raise ProviderError("Reranker returned an invalid relevance score.")
         scores[ranking["id"]] = float(score)
 
     reranked = sorted(results, key=lambda item: (-scores[item["id"]], item["cosine_rank"]))
