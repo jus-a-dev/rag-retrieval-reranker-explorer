@@ -1,9 +1,12 @@
 import json
+import logging
 import os
 from functools import lru_cache
 
 import numpy as np
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 
 class ProviderError(Exception):
@@ -72,23 +75,45 @@ def retrieve(documents, query, top_k, model=None):
 _DEFAULT_RERANK_MODELS = {
     "groq": "openai/gpt-oss-20b",
     "openai": "gpt-4o-mini",
-    "anthropic": "claude-3-5-haiku-latest",
+    "anthropic": "claude-haiku-5-5",
+}
+
+_RERANK_OUTPUT_SCHEMA = {
+    "title": "RerankResponse",
+    "description": "Ranked candidate document scores.",
+    "type": "object",
+    "properties": {
+        "rankings": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "integer"},
+                    "score": {"type": "number"},
+                },
+                "required": ["id", "score"],
+            },
+        }
+    },
+    "required": ["rankings"],
 }
 
 
 def _build_rerank_llm():
-    provider = (os.environ.get("RERANK_PROVIDER") or getattr(settings, "RERANK_PROVIDER", "groq")).strip().lower()
-    explicit_model = (os.environ.get("RERANK_MODEL") or getattr(settings, "RERANK_MODEL", "")).strip()
+    provider = os.environ.get("RERANK_PROVIDER", "groq").strip().lower() or "groq"
+    explicit_model = os.environ.get("RERANK_MODEL", "").strip()
 
     if provider == "groq":
         api_key = os.environ.get("GROQ_API_KEY")
         if not api_key:
-            raise ProviderError("Missing GROQ_API_KEY for rerank provider 'groq'.")
-        model = explicit_model or os.environ.get("GROQ_RERANK_MODEL") or settings.GROQ_RERANK_MODEL
+            logger.warning("Missing GROQ_API_KEY for rerank provider 'groq'.")
+            raise ProviderError(RERANK_UNAVAILABLE_MESSAGE)
+        model = os.environ.get("GROQ_RERANK_MODEL", "").strip() or explicit_model or _DEFAULT_RERANK_MODELS["groq"]
         try:
             from langchain_groq import ChatGroq
         except ImportError as exc:
-            raise ProviderError("langchain-groq is not installed. Install it to use RERANK_PROVIDER=groq.") from exc
+            logger.warning("langchain-groq is not installed for RERANK_PROVIDER=groq.")
+            raise ProviderError(RERANK_UNAVAILABLE_MESSAGE) from exc
         return ChatGroq(
             model=model,
             api_key=api_key,
@@ -99,12 +124,14 @@ def _build_rerank_llm():
     if provider == "openai":
         api_key = os.environ.get("OPENAI_API_KEY")
         if not api_key:
-            raise ProviderError("Missing OPENAI_API_KEY for rerank provider 'openai'.")
+            logger.warning("Missing OPENAI_API_KEY for rerank provider 'openai'.")
+            raise ProviderError(RERANK_UNAVAILABLE_MESSAGE)
         model = explicit_model or _DEFAULT_RERANK_MODELS["openai"]
         try:
             from langchain_openai import ChatOpenAI
         except ImportError as exc:
-            raise ProviderError("langchain-openai is not installed. Install it to use RERANK_PROVIDER=openai.") from exc
+            logger.warning("langchain-openai is not installed for RERANK_PROVIDER=openai.")
+            raise ProviderError(RERANK_UNAVAILABLE_MESSAGE) from exc
         return ChatOpenAI(
             model=model,
             api_key=api_key,
@@ -115,27 +142,39 @@ def _build_rerank_llm():
     if provider == "anthropic":
         api_key = os.environ.get("ANTHROPIC_API_KEY")
         if not api_key:
-            raise ProviderError("Missing ANTHROPIC_API_KEY for rerank provider 'anthropic'.")
+            logger.warning("Missing ANTHROPIC_API_KEY for rerank provider 'anthropic'.")
+            raise ProviderError(RERANK_UNAVAILABLE_MESSAGE)
         model = explicit_model or _DEFAULT_RERANK_MODELS["anthropic"]
         try:
             from langchain_anthropic import ChatAnthropic
         except ImportError as exc:
-            raise ProviderError(
-                "langchain-anthropic is not installed. Install it to use RERANK_PROVIDER=anthropic."
-            ) from exc
+            logger.warning("langchain-anthropic is not installed for RERANK_PROVIDER=anthropic.")
+            raise ProviderError(RERANK_UNAVAILABLE_MESSAGE) from exc
         return ChatAnthropic(
             model=model,
             api_key=api_key,
-            temperature=0,
-        )
+        ).with_structured_output(_RERANK_OUTPUT_SCHEMA)
 
-    raise ProviderError(f"Unsupported rerank provider: {provider!r}. Expected 'groq', 'openai', or 'anthropic'.")
+    logger.warning("Unsupported rerank provider %r; expected 'groq', 'openai', or 'anthropic'.", provider)
+    raise ProviderError(RERANK_UNAVAILABLE_MESSAGE)
+
+
+def _extract_completion_text(content):
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, dict) and isinstance(block.get("text"), str):
+                parts.append(block["text"])
+            elif isinstance(block, str):
+                parts.append(block)
+        if parts:
+            return "".join(parts)
+    return json.dumps(content)
 
 
 def rerank(query, results, llm=None):
-    if llm is None:
-        llm = _build_rerank_llm()
-
     candidates = [{"id": item["id"], "document": item["document"]} for item in results]
     prompt = (
         "Rank the candidate documents by relevance to the query. Return only JSON shaped as "
@@ -144,10 +183,17 @@ def rerank(query, results, llm=None):
         f"Query: {query}\nCandidates: {json.dumps(candidates)}"
     )
     try:
+        if llm is None:
+            llm = _build_rerank_llm()
         completion = llm.invoke(prompt)
-        payload = json.loads(
-            completion.content if isinstance(completion.content, str) else json.dumps(completion.content)
-        )
+        if isinstance(completion, dict):
+            payload = completion
+        else:
+            payload = json.loads(_extract_completion_text(completion.content))
+        if not isinstance(payload, dict):
+            raise ValueError("Reranker response must be a JSON object.")
+    except ProviderError:
+        raise
     except Exception as exc:
         raise ProviderError(RERANK_UNAVAILABLE_MESSAGE) from exc
 

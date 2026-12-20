@@ -17,7 +17,7 @@ describe('App reranking', () => {
   })
 
   function selectReranker() {
-    fireEvent.click(screen.getByRole('button', { name: 'Groq LLM reranker' }))
+    fireEvent.click(screen.getByRole('button', { name: 'LLM reranker' }))
   }
 
   it('posts the reranking request and displays returned reranked results', async () => {

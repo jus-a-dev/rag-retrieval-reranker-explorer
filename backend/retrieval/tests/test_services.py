@@ -83,7 +83,6 @@ class RetrievalServiceTests(SimpleTestCase):
 
     @patch.dict(os.environ, {"RERANK_PROVIDER": "openai", "OPENAI_API_KEY": "oa-key", "RERANK_MODEL": "gpt-4o-mini"}, clear=True)
     def test_rerank_supports_openai_provider(self):
-        fake_cls = patch("builtins.__import__", wraps=__import__)
         from types import SimpleNamespace
         from unittest.mock import MagicMock
 
@@ -100,38 +99,74 @@ class RetrievalServiceTests(SimpleTestCase):
             temperature=0,
             model_kwargs={"response_format": {"type": "json_object"}},
         )
-        del fake_cls
 
     @patch.dict(os.environ, {"RERANK_PROVIDER": "anthropic", "ANTHROPIC_API_KEY": "ant-key"}, clear=True)
-    def test_rerank_supports_anthropic_provider(self):
+    def test_rerank_supports_anthropic_provider_with_structured_output(self):
         from types import SimpleNamespace
         from unittest.mock import MagicMock
 
         mock_chat_anthropic = MagicMock()
-        mock_chat_anthropic.return_value.invoke.return_value.content = json.dumps({"rankings": [{"id": 0, "score": 77}]})
+        structured_llm = mock_chat_anthropic.return_value.with_structured_output.return_value
+        structured_llm.invoke.return_value = {"rankings": [{"id": 0, "score": 77}]}
         fake_mod = SimpleNamespace(ChatAnthropic=mock_chat_anthropic)
         with patch.dict("sys.modules", {"langchain_anthropic": fake_mod}):
             ranked = rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])
 
         self.assertEqual(ranked[0]["rerank_score"], 77.0)
         mock_chat_anthropic.assert_called_once_with(
-            model="claude-3-5-haiku-latest",
+            model="claude-haiku-5-5",
             api_key="ant-key",
-            temperature=0,
         )
+        mock_chat_anthropic.return_value.with_structured_output.assert_called_once()
+
+    def test_rerank_handles_content_blocks_and_rejects_non_dict_json(self):
+        class BlockClient:
+            @staticmethod
+            def invoke(prompt):
+                content = [
+                    {"type": "text", "text": json.dumps({"rankings": [{"id": 0, "score": 82}]})},
+                ]
+                return type("Completion", (), {"content": content})()
+
+        ranked = rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}], llm=BlockClient())
+        self.assertEqual(ranked[0]["rerank_score"], 82.0)
+
+        class ListJsonClient:
+            @staticmethod
+            def invoke(prompt):
+                return type("Completion", (), {"content": json.dumps([{"id": 0, "score": 82}])})()
+
+        with self.assertRaisesRegex(ProviderError, RERANK_UNAVAILABLE_MESSAGE):
+            rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}], llm=ListJsonClient())
+
+    @patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}, clear=True)
+    @patch("langchain_groq.ChatGroq", side_effect=ValueError("invalid client config"))
+    def test_rerank_construction_error_raises_safe_provider_error(self, _mock_chat_groq):
+        with self.assertRaisesRegex(ProviderError, RERANK_UNAVAILABLE_MESSAGE) as raised:
+            rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])
+        self.assertNotIn("invalid client config", str(raised.exception))
 
     @patch.dict(os.environ, {"RERANK_PROVIDER": "openai"}, clear=True)
-    def test_rerank_missing_api_key_raises_provider_error(self):
-        with self.assertRaisesRegex(ProviderError, "OPENAI_API_KEY"):
-            rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])
+    def test_rerank_missing_api_key_raises_generic_provider_error(self):
+        with self.assertLogs("retrieval.services", level="WARNING") as logs:
+            with self.assertRaisesRegex(ProviderError, RERANK_UNAVAILABLE_MESSAGE) as raised:
+                rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])
+        self.assertNotIn("OPENAI_API_KEY", str(raised.exception))
+        self.assertTrue(any("OPENAI_API_KEY" in msg for msg in logs.output))
 
     @patch.dict(os.environ, {"RERANK_PROVIDER": "openai", "OPENAI_API_KEY": "oa-key"}, clear=True)
-    def test_rerank_missing_optional_package_raises_provider_error(self):
+    def test_rerank_missing_optional_package_raises_generic_provider_error(self):
         with patch.dict("sys.modules", {"langchain_openai": None}):
-            with self.assertRaisesRegex(ProviderError, "langchain-openai"):
-                rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])
+            with self.assertLogs("retrieval.services", level="WARNING") as logs:
+                with self.assertRaisesRegex(ProviderError, RERANK_UNAVAILABLE_MESSAGE) as raised:
+                    rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])
+        self.assertNotIn("langchain-openai", str(raised.exception))
+        self.assertTrue(any("langchain-openai" in msg for msg in logs.output))
 
     @patch.dict(os.environ, {"RERANK_PROVIDER": "unknown"}, clear=True)
-    def test_rerank_unsupported_provider_raises_provider_error(self):
-        with self.assertRaisesRegex(ProviderError, "Unsupported rerank provider"):
-            rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])
+    def test_rerank_unsupported_provider_raises_generic_provider_error(self):
+        with self.assertLogs("retrieval.services", level="WARNING") as logs:
+            with self.assertRaisesRegex(ProviderError, RERANK_UNAVAILABLE_MESSAGE) as raised:
+                rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])
+        self.assertNotIn("unknown", str(raised.exception))
+        self.assertTrue(any("unknown" in msg for msg in logs.output))
