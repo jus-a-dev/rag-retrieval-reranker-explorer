@@ -4,7 +4,7 @@
 [![llm-reranker CI](https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/actions/workflows/llm-reranker.yml/badge.svg)](https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/actions/workflows/llm-reranker.yml)
 [![license](https://img.shields.io/github/license/jus-a-dev/rag-retrieval-reranker-explorer.svg)](LICENSE)
 
-A Django REST API and React application for comparing embedding cosine-similarity retrieval with Groq LLM reranking.
+A Django REST API and React application for comparing embedding cosine-similarity retrieval with LLM reranking.
 
 ## About me
 
@@ -19,7 +19,7 @@ python3 -m venv .venv
 cd frontend && npm install
 ```
 
-Add a `GROQ_API_KEY` to `.env` to use the reranking page. The default `GROQ_RERANK_MODEL` is `openai/gpt-oss-20b`; override it only with a model enabled for your Groq account. Embeddings are generated locally with the configurable Hugging Face sentence-transformer model.
+Add `GROQ_API_KEY` to `.env` to use the reranking page with the default `groq` provider (`GROQ_RERANK_MODEL` defaults to `openai/gpt-oss-20b`). To use another provider, set `RERANK_PROVIDER` (`groq`, `openai`, or `anthropic`), `RERANK_MODEL`, and the matching API key (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`), and install its optional LangChain package (`langchain-openai` or `langchain-anthropic`). Embeddings are generated locally with the configurable Hugging Face sentence-transformer model.
 
 ## Run locally
 
@@ -39,13 +39,13 @@ The React development server proxies `/api` to Django. Each non-empty input line
 ## API
 
 - `POST /api/retrieve/`: returns top-k cosine-similarity results and 2D embedding positions.
-- `POST /api/rerank/`: returns the same retrieval results plus a Groq LLM reranking of the top-k candidates.
+- `POST /api/rerank/`: returns the same retrieval results plus an LLM reranking of the top-k candidates.
 
 Both accept `{ "documents": ["chunk one"], "query": "text", "top_k": 3 }`.
 
 ## Use the reranker in your own project
 
-The Groq reranker is also published as a standalone, dependency-free npm package, [`llm-reranker`](https://www.npmjs.com/package/llm-reranker) (source in [`packages/llm-reranker`](packages/llm-reranker)), for any JavaScript or TypeScript RAG pipeline on Node 18+:
+The reranker is also published as a standalone, dependency-free npm package, [`llm-reranker`](https://www.npmjs.com/package/llm-reranker) (source in [`packages/llm-reranker`](packages/llm-reranker)), for any JavaScript or TypeScript RAG pipeline on Node 18+:
 
 ```bash
 npm install llm-reranker
@@ -82,7 +82,7 @@ Cosine similarity retrieves chunks whose embeddings are closest to the query. In
 
 ![Cosine similarity ranks the motorcycle document first](docs/screenshots/cosine-similarity-example.png)
 
-### 2. Groq LLM reranking
+### 2. LLM reranking
 
 The reranker receives the cosine top-k candidates and evaluates each one against the full query. It recognizes that Document A is specifically about the user's old petrol car and moves it from cosine rank 2 to rank 1 with a relevance score of `95.0`. Documents about general fuel prices, a motorcycle, and an electric car follow.
 
@@ -98,7 +98,7 @@ Retrieval-augmented generation (RAG) grounds an LLM response in relevant externa
 | --- | --- | --- |
 | 1. Index documents | Split source material into chunks and convert each chunk into an embedding vector. | Documents A-D are the chunks to search. |
 | 2. Retrieve | Embed the user's question and use cosine similarity to select the nearest `top_k` chunks. | The motorcycle chunk is retrieved first because its wording is very similar to the query. |
-| 3. Rerank | Ask a stronger relevance model to compare the retrieved candidates with the complete query. | The Groq LLM recognizes that the Alto chunk answers the question and moves Document A to rank 1. |
+| 3. Rerank | Ask a stronger relevance model to compare the retrieved candidates with the complete query. | The reranking LLM recognizes that the Alto chunk answers the question and moves Document A to rank 1. |
 | 4. Augment and generate | Put the best reranked chunks into the prompt as context, then ask a generation LLM to answer with that evidence. | A RAG assistant could answer: “Your 2012 Maruti Suzuki Alto costs around ₹7,000 per month for fuel, basic servicing, and third-party insurance.” |
 
 In a production RAG system, only the highest-ranked chunks are typically included in the final prompt to control token cost and reduce irrelevant context. The explorer stops after retrieval and reranking, making it possible to inspect whether the context **would be** correct before connecting it to a generation model.

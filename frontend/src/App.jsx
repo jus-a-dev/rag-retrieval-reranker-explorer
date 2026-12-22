@@ -93,7 +93,7 @@ function App() {
           Cosine similarity
         </button>
         <button className={view === 'rerank' ? 'active' : ''} onClick={() => setView('rerank')} type="button">
-          Groq LLM reranker
+          LLM reranker
         </button>
       </nav>
 
