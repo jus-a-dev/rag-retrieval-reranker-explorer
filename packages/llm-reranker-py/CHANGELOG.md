@@ -4,6 +4,10 @@ All notable changes to the Python package `llm-reranker` are recorded here. The 
 
 ## [Unreleased]
 
+### Fixed
+
+- Report provider errors returned inside HTTP 200 JSON replies (at the top level or on the first choice) as `provider_error` with their status code and retry behavior instead of `invalid_response`.
+
 ## [0.1.0] - 2026-12-29
 
 First release.

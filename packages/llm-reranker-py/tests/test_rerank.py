@@ -454,6 +454,97 @@ def test_does_not_retry_other_http_statuses(mode, status, sleeps):
     assert sleeps == []
 
 
+@pytest.mark.parametrize(
+    ("reply", "expected_status", "expected_message", "expected_requests"),
+    [
+        pytest.param(
+            {"error": {"code": 429, "message": "Rate limit exceeded"}},
+            429,
+            "Rate limit exceeded",
+            2,
+            id="top-level 429 retries",
+        ),
+        pytest.param(
+            {"error": {"code": 403, "message": "Input was flagged"}},
+            403,
+            "Input was flagged",
+            1,
+            id="top-level 403 fails without retry",
+        ),
+        pytest.param(
+            {
+                "choices": [
+                    {
+                        "finish_reason": "error",
+                        "message": {"role": "assistant", "content": '{"rankings":[{"id":0,'},
+                        "error": {"code": 502, "message": "Provider disconnected"},
+                    }
+                ]
+            },
+            502,
+            "Provider disconnected",
+            2,
+            id="first-choice 502 overrides truncated content and retries",
+        ),
+        pytest.param(
+            {"error": {"code": "rate_limit", "message": "Too many requests"}},
+            None,
+            "Too many requests",
+            2,
+            id="non-numeric error code retries with status None",
+        ),
+        pytest.param(
+            {"error": {"message": "Upstream overloaded"}},
+            None,
+            "Upstream overloaded",
+            2,
+            id="missing error code retries with status None",
+        ),
+    ],
+)
+def test_reports_and_retries_provider_errors_inside_200_replies(
+    mode, reply, expected_status, expected_message, expected_requests
+):
+    provider = FakeProvider(httpx.Response(200, json=reply), httpx.Response(200, json=reply))
+
+    with pytest.raises(RerankError) as caught:
+        run(mode, provider, max_retries=1)
+
+    error = caught.value
+    assert error.code == "provider_error"
+    assert error.status == expected_status
+    assert expected_message in str(error)
+    assert len(provider.requests) == expected_requests
+
+
+def test_retries_then_succeeds_after_provider_error_inside_200_reply(mode):
+    provider = FakeProvider(
+        httpx.Response(200, json={"error": {"code": 429, "message": "Rate limit exceeded"}}),
+        completion(rankings((0, 90))),
+    )
+
+    [result] = run(mode, provider)
+
+    assert result.score == 90.0
+    assert len(provider.requests) == 2
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"choices": [{"message": {"role": "assistant", "content": '{"rankings":[{"id":0,"score":75}]}'}}], "error": None},
+        {"choices": [{"message": {"role": "assistant", "content": '{"rankings":[{"id":0,"score":75}]}'}, "error": None}]},
+    ],
+)
+def test_null_error_in_200_reply_succeeds_normally(mode, reply):
+    provider = FakeProvider(httpx.Response(200, json=reply))
+
+    [result] = run(mode, provider)
+
+    assert result.score == 75.0
+    assert len(provider.requests) == 1
+
+
 def test_shortens_a_long_error_body_in_the_message_only(mode):
     provider = FakeProvider(httpx.Response(400, text="x" * 2000))
 
