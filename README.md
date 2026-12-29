@@ -1,6 +1,7 @@
 # Embedding Explorer
 
 [![npm version](https://img.shields.io/npm/v/llm-reranker.svg?label=llm-reranker)](https://www.npmjs.com/package/llm-reranker)
+[![PyPI version](https://img.shields.io/pypi/v/llm-reranker.svg?label=llm-reranker%20%28PyPI%29)](https://pypi.org/project/llm-reranker/)
 [![llm-reranker CI](https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/actions/workflows/llm-reranker.yml/badge.svg)](https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/actions/workflows/llm-reranker.yml)
 [![license](https://img.shields.io/github/license/jus-a-dev/rag-retrieval-reranker-explorer.svg)](LICENSE)
 
@@ -61,6 +62,20 @@ const results = await rerank(query, retrievedChunks, { topN: 5 });
 
 A copy is also listed under this repository's Packages as `@jus-a-dev/llm-reranker`, but installing from npm as above is simpler because GitHub Packages requires a token. It uses the same prompt and validation as this explorer's backend. It also works with LangChain `Document`s and with any OpenAI-compatible provider. See the [package README](packages/llm-reranker/README.md) for every option.
 
+For Python 3.10+, install the same reranker from [PyPI](https://pypi.org/project/llm-reranker/) (source in [`packages/llm-reranker-py`](packages/llm-reranker-py)). `httpx` is its only dependency:
+
+```bash
+pip install llm-reranker
+```
+
+```python
+from llm_reranker import rerank
+
+results = rerank(query, retrieved_chunks, top_n=5)
+```
+
+See the [Python package README](packages/llm-reranker-py/README.md) for async use and every option.
+
 ## Worked example: old petrol car running cost
 
 This example shows why a semantic retrieval stage and an LLM reranker complement each other. Enter the following document chunks, one per line:
@@ -111,7 +126,7 @@ cd frontend && npm test && npm run lint && npm run build
 cd packages/llm-reranker && npm run typecheck && npm test && npm run build && npm run verify-pack
 ```
 
-To release a new version of `llm-reranker`, follow the steps in [CONTRIBUTING.md](CONTRIBUTING.md#releasing-llm-reranker-maintainers).
+To release a new version of `llm-reranker`, follow the steps in CONTRIBUTING.md for [npm](CONTRIBUTING.md#releasing-llm-reranker-maintainers) or [PyPI](CONTRIBUTING.md#releasing-the-python-llm-reranker-maintainers).
 
 ## Contributing
 

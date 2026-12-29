@@ -13,6 +13,7 @@ body:
       label: Component
       options:
         - llm-reranker (npm package)
+        - llm-reranker (Python package)
         - Explorer backend (Django API)
         - Explorer frontend (React UI)
         - Documentation

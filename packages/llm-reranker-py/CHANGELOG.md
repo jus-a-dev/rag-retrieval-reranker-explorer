@@ -2,7 +2,11 @@
 
 All notable changes to the Python package `llm-reranker` are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package uses [semantic versioning](https://semver.org).
 
-## Unreleased
+## [Unreleased]
+
+## [0.1.0] - 2026-12-29
+
+First release.
 
 ### Added
 
@@ -17,3 +21,6 @@ All notable changes to the Python package `llm-reranker` are recorded here. The 
 - `top_n`, `max_retries`, `timeout` and `client` (your own `httpx` client) options.
 - Tolerates replies wrapped in a markdown code fence or preceded by a `<think>` reasoning block.
 - Type hints, checked with `mypy --strict`. Runs on Python 3.10 and newer. `httpx` is the only runtime dependency.
+
+[Unreleased]: https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/compare/llm-reranker-py-v0.1.0...HEAD
+[0.1.0]: https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/releases/tag/llm-reranker-py-v0.1.0

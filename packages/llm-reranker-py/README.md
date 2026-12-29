@@ -1,5 +1,6 @@
 # llm-reranker for Python
 
+[![PyPI version](https://img.shields.io/pypi/v/llm-reranker.svg)](https://pypi.org/project/llm-reranker/)
 [![CI](https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/actions/workflows/llm-reranker-py.yml/badge.svg)](https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/actions/workflows/llm-reranker-py.yml)
 
 Rerank RAG retrieval results with an LLM. Pass a query and the candidate chunks your vector search returned. An LLM scores each chunk from 0 to 100 against the full query, and you get the chunks back best first.
@@ -13,10 +14,8 @@ This is the Python version of the [`llm-reranker` npm package](https://github.co
 
 ## Install
 
-The package is **not on PyPI yet**, so install it from GitHub. Don't install `llm-reranker` by name until it is released, because that name isn't ours yet.
-
 ```bash
-pip install "git+https://github.com/jus-a-dev/rag-retrieval-reranker-explorer.git#subdirectory=packages/llm-reranker-py"
+pip install llm-reranker
 ```
 
 You need Python 3.10 or newer and an API key. Get a free key at [console.groq.com](https://console.groq.com/keys), then set it:

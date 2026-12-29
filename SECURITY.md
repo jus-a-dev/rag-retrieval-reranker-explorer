@@ -5,6 +5,7 @@
 | Component | Supported |
 | --- | --- |
 | `llm-reranker` npm package | The latest `0.x` release |
+| `llm-reranker` Python package | The latest `0.x` release |
 | Explorer (backend and frontend) | The `main` branch |
 
 Security fixes go into the latest release of the package and into `main`. Older package versions don't get backported fixes, so upgrade to the latest version.

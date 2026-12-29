@@ -154,6 +154,21 @@ The package follows [semantic versioning](https://semver.org). While the version
 
 The [workflow](.github/workflows/llm-reranker.yml) runs every check, confirms the tag matches `package.json`, and publishes to npm with provenance, using the `NPM_TOKEN` repository secret. It also publishes the same build to GitHub Packages as `@jus-a-dev/llm-reranker` (GitHub only accepts scoped names), using the built-in `GITHUB_TOKEN`. You can re-run that part from the Actions tab with **Run workflow**; it skips versions that already exist.
 
+## Releasing the Python `llm-reranker` (maintainers)
+
+The Python package has its own version number and follows the same versioning rules as the npm package.
+
+1. In [`packages/llm-reranker-py/CHANGELOG.md`](packages/llm-reranker-py/CHANGELOG.md), move the "Unreleased" entries under a new version heading with today's date.
+2. Set the same version in [`packages/llm-reranker-py/pyproject.toml`](packages/llm-reranker-py/pyproject.toml) and commit both files.
+3. After the commit is on `main`, tag it and push the tag:
+
+   ```bash
+   git tag llm-reranker-py-v0.1.1
+   git push origin llm-reranker-py-v0.1.1
+   ```
+
+The [workflow](.github/workflows/llm-reranker-py.yml) runs every check, confirms the tag matches `pyproject.toml`, and publishes to PyPI. It uses [Trusted Publishing](https://docs.pypi.org/trusted-publishers/), so no token is stored. The publisher on PyPI must name this repository, the workflow `llm-reranker-py.yml` and the environment `pypi`. PyPI never accepts the same version twice, so a mistake needs a new version number.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE) that covers this project.
