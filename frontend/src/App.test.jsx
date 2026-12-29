@@ -20,6 +20,19 @@ describe('App reranking', () => {
     fireEvent.click(screen.getByRole('button', { name: 'LLM reranker' }))
   }
 
+  it('exposes which view is selected and updates it when switching', () => {
+    render(<App />)
+
+    const cosine = screen.getByRole('button', { name: 'Cosine similarity' })
+    const reranker = screen.getByRole('button', { name: 'LLM reranker' })
+    expect(cosine).toHaveAttribute('aria-pressed', 'true')
+    expect(reranker).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(reranker)
+    expect(cosine).toHaveAttribute('aria-pressed', 'false')
+    expect(reranker).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('posts the reranking request and displays returned reranked results', async () => {
     fetch.mockResolvedValue({
       ok: true,

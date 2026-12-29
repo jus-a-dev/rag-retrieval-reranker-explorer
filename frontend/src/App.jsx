@@ -89,10 +89,10 @@ function App() {
       </header>
 
       <nav aria-label="Visualization type">
-        <button className={view === 'cosine' ? 'active' : ''} onClick={() => setView('cosine')} type="button">
+        <button aria-pressed={view === 'cosine'} className={view === 'cosine' ? 'active' : ''} onClick={() => setView('cosine')} type="button">
           Cosine similarity
         </button>
-        <button className={view === 'rerank' ? 'active' : ''} onClick={() => setView('rerank')} type="button">
+        <button aria-pressed={view === 'rerank'} className={view === 'rerank' ? 'active' : ''} onClick={() => setView('rerank')} type="button">
           LLM reranker
         </button>
       </nav>
