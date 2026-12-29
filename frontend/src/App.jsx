@@ -12,9 +12,12 @@ function App() {
   const [documentsText, setDocumentsText] = useState(EXAMPLE_DOCUMENTS)
   const [query, setQuery] = useState('How are text embeddings compared?')
   const [topK, setTopK] = useState(3)
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
+  const [responses, setResponses] = useState({
+    cosine: { data: null, error: '' },
+    rerank: { data: null, error: '' },
+  })
   const [loading, setLoading] = useState(false)
+  const { data, error } = responses[view]
 
   const documents = useMemo(
     () => documentsText.split('\n').map((line) => line.trim()).filter(Boolean),
@@ -22,27 +25,35 @@ function App() {
   )
   const maxTopK = Math.max(1, Math.min(documents.length || 1, 20))
 
+  function updateResponse(mode, changes) {
+    setResponses((previous) => ({
+      ...previous,
+      [mode]: { ...previous[mode], ...changes },
+    }))
+  }
+
   async function submit(event) {
     event.preventDefault()
-    setError('')
+    // The active tab can change while the request is in flight.
+    const submittedView = view
+    updateResponse(submittedView, { error: '' })
     if (!query.trim() || documents.length === 0) {
-      setError('Enter a query and at least one non-empty document line.')
+      updateResponse(submittedView, { error: 'Enter a query and at least one non-empty document line.' })
       return
     }
     const safeTopK = Math.min(topK, documents.length)
     setLoading(true)
     try {
-      const response = await fetch(`/api/${view === 'cosine' ? 'retrieve' : 'rerank'}/`, {
+      const response = await fetch(`/api/${submittedView === 'cosine' ? 'retrieve' : 'rerank'}/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ documents, query: query.trim(), top_k: safeTopK }),
       })
       const body = await response.json()
       if (!response.ok) throw new Error(body.detail || 'The request could not be completed.')
-      setData(body)
+      updateResponse(submittedView, { data: body })
     } catch (requestError) {
-      setData(null)
-      setError(requestError.message)
+      updateResponse(submittedView, { data: null, error: requestError.message })
     } finally {
       setLoading(false)
     }
