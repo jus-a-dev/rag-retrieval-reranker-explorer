@@ -188,4 +188,82 @@ describe('App reranking', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Reranking is temporarily unavailable.')
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
   })
+
+  it('labels each view with the query that actually produced its cached results', async () => {
+    fetch.mockResolvedValueOnce(resultsResponse(cosineResults))
+      .mockResolvedValueOnce(resultsResponse(rerankResults))
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText('Search query'), { target: { value: '  machine learning predictions  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+    expect(await screen.findByText('Results for "machine learning predictions"')).toBeInTheDocument()
+    expect(JSON.parse(fetch.mock.calls[0][1].body).query).toBe('machine learning predictions')
+
+    selectReranker()
+    expect(screen.queryByText(/^Results for/)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Search query'), { target: { value: 'cosine angle vectors' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Retrieve and rerank' }))
+    expect(await screen.findByText('Results for "cosine angle vectors"')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cosine similarity' }))
+    expect(screen.getByLabelText('Search query')).toHaveValue('cosine angle vectors')
+    expect(screen.getByText('Results for "machine learning predictions"')).toBeInTheDocument()
+    expectResultOrder('First cosine candidate', 'Second cosine candidate')
+  })
+
+  it('keeps the submitted query label when the input changes during a request', async () => {
+    let resolve
+    fetch.mockImplementationOnce(() => new Promise((done) => { resolve = done }))
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText('Search query'), { target: { value: 'Initial query' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+    fireEvent.change(screen.getByLabelText('Search query'), { target: { value: 'Edited query' } })
+    await act(async () => { resolve(resultsResponse(cosineResults)) })
+
+    expect(screen.getByText('Results for "Initial query"')).toBeInTheDocument()
+    expect(screen.queryByText('Results for "Edited query"')).not.toBeInTheDocument()
+  })
+
+  it('clears an old error when a retry in the same mode succeeds', async () => {
+    fetch.mockResolvedValueOnce({ ok: false, json: async () => ({ detail: 'Try again later.' }) })
+      .mockResolvedValueOnce(resultsResponse(cosineResults))
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+    await screen.findByRole('alert')
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+    await screen.findByText('First cosine candidate')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('removes old results and their query label when a new request in the same mode fails', async () => {
+    fetch.mockResolvedValueOnce(resultsResponse(cosineResults))
+      .mockResolvedValueOnce({ ok: false, json: async () => ({ detail: 'Try again later.' }) })
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+    await screen.findByText('First cosine candidate')
+    expect(screen.getByText(/^Results for/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+    await screen.findByRole('alert')
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Results for/)).not.toBeInTheDocument()
+  })
+
+  it('blocks a second request from the other tab while one is pending', async () => {
+    let resolve
+    fetch.mockImplementationOnce(() => new Promise((done) => { resolve = done }))
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+    selectReranker()
+    const pendingButton = screen.getByRole('button', { name: 'Analyzing...' })
+    expect(pendingButton).toBeDisabled()
+    fireEvent.click(pendingButton)
+    expect(fetch).toHaveBeenCalledOnce()
+    await act(async () => { resolve(resultsResponse(cosineResults)) })
+    expect(screen.getByRole('button', { name: 'Retrieve and rerank' })).toBeEnabled()
+  })
 })

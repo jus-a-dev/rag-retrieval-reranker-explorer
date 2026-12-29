@@ -13,11 +13,11 @@ function App() {
   const [query, setQuery] = useState('How are text embeddings compared?')
   const [topK, setTopK] = useState(3)
   const [responses, setResponses] = useState({
-    cosine: { data: null, error: '' },
-    rerank: { data: null, error: '' },
+    cosine: { data: null, error: '', submittedQuery: '' },
+    rerank: { data: null, error: '', submittedQuery: '' },
   })
   const [loading, setLoading] = useState(false)
-  const { data, error } = responses[view]
+  const { data, error, submittedQuery } = responses[view]
 
   const documents = useMemo(
     () => documentsText.split('\n').map((line) => line.trim()).filter(Boolean),
@@ -36,8 +36,9 @@ function App() {
     event.preventDefault()
     // The active tab can change while the request is in flight.
     const submittedView = view
+    const requestQuery = query.trim()
     updateResponse(submittedView, { error: '' })
-    if (!query.trim() || documents.length === 0) {
+    if (!requestQuery || documents.length === 0) {
       updateResponse(submittedView, { error: 'Enter a query and at least one non-empty document line.' })
       return
     }
@@ -47,13 +48,13 @@ function App() {
       const response = await fetch(`/api/${submittedView === 'cosine' ? 'retrieve' : 'rerank'}/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ documents, query: query.trim(), top_k: safeTopK }),
+        body: JSON.stringify({ documents, query: requestQuery, top_k: safeTopK }),
       })
       const body = await response.json()
       if (!response.ok) throw new Error(body.detail || 'The request could not be completed.')
-      updateResponse(submittedView, { data: body })
+      updateResponse(submittedView, { data: body, submittedQuery: requestQuery })
     } catch (requestError) {
-      updateResponse(submittedView, { data: null, error: requestError.message })
+      updateResponse(submittedView, { data: null, error: requestError.message, submittedQuery: '' })
     } finally {
       setLoading(false)
     }
@@ -131,6 +132,7 @@ function App() {
             </div>
             {data && <span className="count">{data.results.length} of {data.total_documents}</span>}
           </div>
+          {data && <p className="hint" style={{ overflowWrap: 'anywhere' }}>Results for "{submittedQuery}"</p>}
           {!data && <div className="empty">Submit a query to map your documents in embedding space.</div>}
           {chartData && (
             <Plot
