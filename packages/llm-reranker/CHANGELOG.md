@@ -4,6 +4,8 @@ All notable changes to `llm-reranker` are recorded here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-29
+
 ### Security
 
 - An API key with a line break or another invalid character inside it no longer appears in the error. Such a key now throws a `TypeError` that doesn't show it. In 0.1.0, the message, stack and `cause` of the `RerankError` contained the key.
@@ -31,5 +33,6 @@ First release.
 - Tolerates replies wrapped in a markdown code fence or preceded by a `<think>` reasoning block.
 - ESM, CommonJS and TypeScript declarations. Runs on Node 18+ and other runtimes with a global `fetch`. No runtime dependencies.
 
-[Unreleased]: https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/compare/llm-reranker-v0.1.0...HEAD
+[Unreleased]: https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/compare/llm-reranker-v0.1.1...HEAD
+[0.1.1]: https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/compare/llm-reranker-v0.1.0...llm-reranker-v0.1.1
 [0.1.0]: https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/releases/tag/llm-reranker-v0.1.0

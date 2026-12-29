@@ -1,6 +1,6 @@
 {
   "name": "llm-reranker",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Rerank RAG retrieval results with an LLM. Groq by default, any OpenAI-compatible API supported. Zero dependencies.",
   "keywords": [
     "rag",
