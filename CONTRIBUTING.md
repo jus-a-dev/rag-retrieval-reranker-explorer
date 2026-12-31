@@ -37,7 +37,7 @@ You need:
 Fork the repository, clone your fork, then run from the repository root:
 
 ```bash
-cp .env.example .env            # add your GROQ_API_KEY here if you have one
+cp .env.example .env
 python3 -m venv .venv
 .venv/bin/pip install -r backend/requirements.txt
 .venv/bin/pip install -e ./packages/llm-reranker-py mypy pytest
@@ -45,10 +45,11 @@ python3 -m venv .venv
 (cd packages/llm-reranker && npm install)
 ```
 
+If you have a Groq API key, add it to `.env` as `GROQ_API_KEY`. On Linux, the [README](README.md#setup) shows how to avoid a large download of NVIDIA libraries.
+
 To run the explorer, start the API and the UI in two terminals:
 
 ```bash
-set -a && source .env && set +a
 .venv/bin/python backend/manage.py runserver
 ```
 
@@ -65,19 +66,29 @@ cd frontend && npm run dev
 
 ## Checks to run before opening a pull request
 
-Run the checks for every part you changed:
+Run the checks for every part you changed, from the repository root.
+
+Backend:
 
 ```bash
-# Backend
 .venv/bin/python backend/manage.py test retrieval.tests
+```
 
-# Frontend
-cd frontend && npm test && npm run lint && npm run build
+Frontend:
 
-# npm package
-cd packages/llm-reranker && npm run typecheck && npm test && npm run build && npm run verify-pack
+```bash
+(cd frontend && npm test && npm run lint && npm run build)
+```
 
-# Python package
+npm package:
+
+```bash
+(cd packages/llm-reranker && npm run typecheck && npm test && npm run build && npm run verify-pack)
+```
+
+Python package:
+
+```bash
 .venv/bin/mypy --strict packages/llm-reranker-py/src
 .venv/bin/pytest packages/llm-reranker-py
 ```
