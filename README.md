@@ -13,19 +13,35 @@ I’m [@jus-a-dev](https://github.com/jus-a-dev), building practical projects to
 
 ## Setup
 
+You need **Python 3.10 or newer** and **Node.js 22 or newer**. Run every command below from the repository root.
+
 ```bash
 cp .env.example .env
 python3 -m venv .venv
-.venv/bin/pip install -r backend/requirements.txt
-cd frontend && npm install
 ```
 
-Add `GROQ_API_KEY` to `.env` to use the reranking page with the default `groq` provider (`GROQ_RERANK_MODEL` defaults to `openai/gpt-oss-20b`). To use another provider, set `RERANK_PROVIDER` (`groq`, `openai`, or `anthropic`), `RERANK_MODEL`, and the matching API key (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`), and install its optional LangChain package (`langchain-openai` or `langchain-anthropic`). Embeddings are generated locally with the configurable Hugging Face sentence-transformer model.
+On Linux, the default PyTorch build brings in NVIDIA libraries, which makes the backend a download of about 3.3 GB. If you don't need a GPU, install the CPU-only build first to avoid them:
+
+```bash
+.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+```
+
+On an Apple silicon Mac the backend is about 220 MB, and you can skip that step. Then install everything else:
+
+```bash
+.venv/bin/pip install -r backend/requirements.txt
+(cd frontend && npm install)
+```
+
+The embedding model is downloaded separately, the first time it's used.
+
+Add `GROQ_API_KEY` to `.env` to use the reranking page with the default `groq` provider. `GROQ_RERANK_MODEL` chooses the Groq model, even when `RERANK_MODEL` is set (it defaults to `openai/gpt-oss-20b`). To use another provider, set `RERANK_PROVIDER` (`groq`, `openai`, or `anthropic`), `RERANK_MODEL`, and the matching API key (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`), and install its optional LangChain package (`langchain-openai` or `langchain-anthropic`). Embeddings are generated locally with the configurable Hugging Face sentence-transformer model.
 
 ## Run locally
 
+The backend reads `.env` when it starts, so restart it after you change a key.
+
 ```bash
-set -a && source .env && set +a
 .venv/bin/python backend/manage.py runserver
 ```
 
@@ -122,8 +138,8 @@ In a production RAG system, only the highest-ranked chunks are typically include
 
 ```bash
 .venv/bin/python backend/manage.py test retrieval.tests
-cd frontend && npm test && npm run lint && npm run build
-cd packages/llm-reranker && npm run typecheck && npm test && npm run build && npm run verify-pack
+(cd frontend && npm test && npm run lint && npm run build)
+(cd packages/llm-reranker && npm install && npm run typecheck && npm test && npm run build && npm run verify-pack)
 ```
 
 To release a new version of `llm-reranker`, follow the steps in CONTRIBUTING.md for [npm](CONTRIBUTING.md#releasing-llm-reranker-maintainers) or [PyPI](CONTRIBUTING.md#releasing-the-python-llm-reranker-maintainers).
