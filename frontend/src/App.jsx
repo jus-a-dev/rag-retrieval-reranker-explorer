@@ -188,7 +188,7 @@ function App() {
           {chartData && (
             <Plot
               data={chartData}
-              layout={{ autosize: true, height: 390, margin: { l: 30, r: 30, t: 25, b: 30 }, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', xaxis: { visible: false }, yaxis: { visible: false }, legend: { orientation: 'h' }, font: { color: CHART_TEXT }, hoverlabel: { align: 'left', bgcolor: CHART_TOOLTIP, bordercolor: CHART_MUTED, font: { color: CHART_TEXT } } }}
+              layout={{ autosize: true, margin: { l: 30, r: 30, t: 25, b: 30 }, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', xaxis: { visible: false }, yaxis: { visible: false }, legend: { orientation: 'h' }, font: { color: CHART_TEXT }, hoverlabel: { align: 'left', bgcolor: CHART_TOOLTIP, bordercolor: CHART_MUTED, font: { color: CHART_TEXT } } }}
               config={{ displayModeBar: false, responsive: true }}
               className="plot"
             />
