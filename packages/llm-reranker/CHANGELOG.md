@@ -4,6 +4,11 @@ All notable changes to `llm-reranker` are recorded here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Surface provider errors in HTTP 200 replies, including on the first choice. A blocked
+  input now stops immediately, while rate limits and server failures can still retry.
+
 ## [0.1.1] - 2026-12-29
 
 ### Security

@@ -17,8 +17,8 @@ export interface RerankOptions<T = unknown> {
    */
   getText?: (document: T, index: number) => string;
   /**
-   * How many times to retry after a network error, an HTTP 429 or 5xx, or a malformed model
-   * reply. Default: 1.
+   * How many times to retry after a network failure, a provider error with status 429, 5xx
+   * or no numeric code, or a malformed model reply. Default: 1.
    */
   maxRetries?: number;
   /** Cancels the request, including any wait between retries. */

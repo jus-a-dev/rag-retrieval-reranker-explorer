@@ -169,11 +169,32 @@ async function requestCompletion({ url, apiKey, model, prompt, signal, fetchImpl
   } catch (error) {
     throw new RerankError('invalid_response', 'The LLM provider returned a body that is not JSON.', { cause: error });
   }
-  const content = (data as { choices?: { message?: { content?: unknown } }[] } | null)?.choices?.[0]?.message?.content;
+  const reply = data as {
+    error?: unknown;
+    choices?: { error?: unknown; message?: { content?: unknown } }[];
+  } | null;
+  const choice = reply?.choices?.[0];
+  // A provider can fail after sending HTTP 200, leaving a partial message in the first choice.
+  const error = [reply?.error, choice?.error].find(hasDetails);
+  if (error) {
+    const { code } = error as { code?: unknown };
+    const status = typeof code === 'number' && Number.isInteger(code) ? code : undefined;
+    throw new RerankError(
+      'provider_error',
+      `The LLM provider reported an error: ${JSON.stringify(error).slice(0, ERROR_BODY_PREVIEW_LENGTH)}`,
+      { status, cause: new ProviderResponse(response.status, response.headers, JSON.stringify(data)) },
+    );
+  }
+  const content = choice?.message?.content;
   if (typeof content !== 'string') {
     throw new RerankError('invalid_response', 'The LLM provider returned no message content.', { cause: data });
   }
   return content;
+}
+
+/** Tells a real error from an empty one, such as `{}` or `{ message: '', code: null }`. */
+function hasDetails(error: unknown): boolean {
+  return typeof error === 'object' && error !== null ? Object.values(error).some(Boolean) : Boolean(error);
 }
 
 export function parseScores(content: string, count: number): number[] {
@@ -210,7 +231,7 @@ export function parseScores(content: string, count: number): number[] {
   return scores as number[];
 }
 
-/** Details of a non-2xx provider response, attached as `RerankError.cause`. */
+/** HTTP response details for a provider error, attached as `RerankError.cause`. */
 export class ProviderResponse {
   constructor(
     readonly status: number,
@@ -235,7 +256,7 @@ function isRetryable(error: unknown): boolean {
 function retryDelay(error: unknown, attempt: number): number {
   const cause = error instanceof RerankError ? error.cause : undefined;
   if (cause instanceof ProviderResponse) {
-    const retryAfter = Number(cause.headers.get('retry-after'));
+    const retryAfter = Number(cause.headers?.get?.('retry-after'));
     if (Number.isFinite(retryAfter) && retryAfter > 0) {
       return Math.min(retryAfter * 1000, RETRY_MAX_DELAY_MS);
     }

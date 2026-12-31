@@ -73,7 +73,7 @@ CommonJS works too: `const { rerank } = require('llm-reranker');`
 | `baseURL` | `'https://api.groq.com/openai/v1'` | Any OpenAI-compatible API. |
 | `topN` | all | Return only the best `topN` results. |
 | `getText` | see below | `(document, index) => string`: which text to send for each document. |
-| `maxRetries` | `1` | Retries after a network error, an HTTP 429 or 5xx, or a malformed model reply. |
+| `maxRetries` | `1` | Retries network failures, provider errors with status 429, 5xx or no numeric code, and malformed model replies. |
 | `signal` | none | An `AbortSignal` that cancels the request. |
 | `fetch` | `globalThis.fetch` | A custom `fetch` implementation. |
 
@@ -147,7 +147,7 @@ Failures throw a `RerankError` with a `code`:
 | `code` | When |
 | --- | --- |
 | `missing_api_key` | No `apiKey` was passed and `GROQ_API_KEY` is not set. |
-| `provider_error` | Network failure or a non-2xx response. For an HTTP error, `error.status` holds the status and `error.cause` is a `ProviderResponse` with the `status`, `headers` and `body`. For a network failure, `error.cause` is the original error. |
+| `provider_error` | Network failure, a non-2xx response, or an error in the reply or first choice. For an HTTP failure, `error.status` holds the HTTP status. For an error in a successful reply, it holds the numeric error code, if any. `error.cause` is a `ProviderResponse` with the HTTP `status`, `headers` and `body`, or the original error for a network failure. |
 | `invalid_response` | The model's reply was not JSON, or did not score every candidate exactly once from 0 to 100. |
 
 ```ts
