@@ -82,7 +82,7 @@ All options are keyword arguments.
 | `base_url` | `"https://api.groq.com/openai/v1"` | Any OpenAI-compatible API. |
 | `top_n` | all | Return only the best `top_n` results. |
 | `get_text` | see below | A function that returns the text to send for a document. |
-| `max_retries` | `1` | Retries after a network error, an HTTP 429 or 5xx, or a malformed model reply. |
+| `max_retries` | `1` | Retries network failures, provider errors with status 429, 5xx or no numeric code, and malformed model replies. |
 | `timeout` | `60.0` | Seconds to wait for the provider to connect or to send more data, an `httpx.Timeout`, or `None` for no limit. Applies to each attempt. |
 | `client` | a new one per call | Your own `httpx.Client`, or `httpx.AsyncClient` for `arerank`. |
 
@@ -164,7 +164,7 @@ Failures raise a `RerankError` with a `code`:
 | `code` | When |
 | --- | --- |
 | `missing_api_key` | No `api_key` was passed and `GROQ_API_KEY` is not set. |
-| `provider_error` | Network failure or a non-2xx response. For an HTTP error, `error.status` holds the status and `error.response` has the `status`, `headers` and `body`. For a network failure, `error.__cause__` is the original exception. |
+| `provider_error` | Network failure, a non-2xx response, or an error in the reply or first choice. For an HTTP failure, `error.status` holds the HTTP status. For an error in a successful reply, it holds the numeric error code, if any. `error.response` has the HTTP `status`, `headers` and `body`, or is `None` for a network failure, where `error.__cause__` is the original exception. |
 | `invalid_response` | The model's reply was not JSON, or did not score every candidate exactly once from 0 to 100. |
 
 ```python

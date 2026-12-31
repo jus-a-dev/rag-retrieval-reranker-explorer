@@ -264,7 +264,7 @@ def read_completion(response: httpx.Response) -> str:
         raise RerankError("invalid_response", "The LLM provider returned a body that is not JSON.") from error
     reply_error = _reply_error(data)
     if reply_error is not None:
-        raise _provider_error_from_reply(reply_error)
+        raise _provider_error_from_reply(reply_error, ProviderResponse(response.status_code, response.headers, body))
     try:
         content = data["choices"][0]["message"]["content"]
     except (LookupError, TypeError):
@@ -275,37 +275,33 @@ def read_completion(response: httpx.Response) -> str:
 
 
 def _reply_error(data: object) -> object | None:
+    """Finds an error that the provider reported inside a successful reply."""
     if not isinstance(data, dict):
         return None
-    top_error: object = data.get("error")
-    if top_error is not None:
-        return top_error
     choices = data.get("choices")
-    if isinstance(choices, list) and choices and isinstance(choices[0], dict):
-        choice_error: object = choices[0].get("error")
-        return choice_error
-    return None
+    choice = choices[0] if isinstance(choices, list) and choices else None
+    errors: list[object] = [data.get("error"), choice.get("error") if isinstance(choice, dict) else None]
+    return next(filter(_has_details, errors), None)
 
 
-def _provider_error_from_reply(error: object) -> RerankError:
-    raw_code = error.get("code") if isinstance(error, dict) else None
-    status = (
-        int(raw_code)
-        if isinstance(raw_code, float) and math.isfinite(raw_code) and raw_code.is_integer()
-        else None
-    )
-    raw_message = error.get("message") if isinstance(error, dict) else None
-    if isinstance(raw_message, str) and raw_message.strip():
-        detail = raw_message.strip()
-    elif isinstance(error, str) and error.strip():
-        detail = error.strip()
-    else:
-        detail = to_json(error)
-    prefix = f"The LLM provider returned HTTP {status}" if status is not None else "The LLM provider returned an error"
+def _has_details(error: object) -> bool:
+    """Tells a real error from an empty one, such as `{}` or `{"message": "", "code": null}`."""
+    values = error.values() if isinstance(error, dict) else [error]
+    return any(value not in (None, "", 0, []) for value in values)
+
+
+def _provider_error_from_reply(error: object, response: ProviderResponse) -> RerankError:
+    status = None
+    if isinstance(error, dict):
+        code: object = error.get("code")
+        if isinstance(code, float) and math.isfinite(code) and code.is_integer():
+            status = int(code)
+            error = {**error, "code": status}  # So that the message says 429 and not 429.0.
     return RerankError(
         "provider_error",
-        f"{prefix}: {detail[:ERROR_BODY_PREVIEW_LENGTH]}",
+        f"The LLM provider reported an error: {to_json(error)[:ERROR_BODY_PREVIEW_LENGTH]}",
         status=status,
+        response=response,
     )
 
 

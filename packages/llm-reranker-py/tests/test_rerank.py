@@ -517,32 +517,40 @@ def test_reports_and_retries_provider_errors_inside_200_replies(
     assert len(provider.requests) == expected_requests
 
 
-def test_retries_then_succeeds_after_provider_error_inside_200_reply(mode):
-    provider = FakeProvider(
-        httpx.Response(200, json={"error": {"code": 429, "message": "Rate limit exceeded"}}),
-        completion(rankings((0, 90))),
-    )
+def test_an_error_inside_a_200_reply_keeps_its_details_and_honours_retry_after(mode, sleeps):
+    reply = {
+        "id": "gen-1",
+        "error": {"code": 429, "message": "Provider returned error", "metadata": {"raw": "rate-limited upstream"}},
+    }
+    provider = FakeProvider(*[httpx.Response(200, headers={"retry-after": "3"}, json=reply) for _ in range(2)])
+
+    with pytest.raises(RerankError) as caught:
+        run(mode, provider)
+
+    error = caught.value
+    assert sleeps == [3]
+    assert "rate-limited upstream" in error.message
+    assert error.response.status == 200
+    assert json.loads(error.response.body) == reply
+
+
+def test_an_error_message_with_half_an_emoji_can_be_printed(mode):
+    provider = FakeProvider(httpx.Response(200, content=rb'{"error":{"code":403,"message":"Flagged: \ud83d"}}'))
+
+    with pytest.raises(RerankError) as caught:
+        run(mode, provider)
+
+    str(caught.value).encode()
+
+
+@pytest.mark.parametrize("error", [None, "", False, {}, {"message": "", "type": "", "param": "", "code": None}])
+def test_an_empty_error_beside_a_good_answer_is_ignored(mode, error):
+    choice = {"message": {"content": json.dumps(rankings((0, 75)))}, "error": error}
+    provider = FakeProvider(httpx.Response(200, json={"error": error, "choices": [choice]}))
 
     [result] = run(mode, provider)
 
-    assert result.score == 90.0
-    assert len(provider.requests) == 2
-
-
-@pytest.mark.parametrize(
-    "reply",
-    [
-        {"choices": [{"message": {"role": "assistant", "content": '{"rankings":[{"id":0,"score":75}]}'}}], "error": None},
-        {"choices": [{"message": {"role": "assistant", "content": '{"rankings":[{"id":0,"score":75}]}'}, "error": None}]},
-    ],
-)
-def test_null_error_in_200_reply_succeeds_normally(mode, reply):
-    provider = FakeProvider(httpx.Response(200, json=reply))
-
-    [result] = run(mode, provider)
-
-    assert result.score == 75.0
-    assert len(provider.requests) == 1
+    assert result.score == 75
 
 
 def test_shortens_a_long_error_body_in_the_message_only(mode):

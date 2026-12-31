@@ -40,7 +40,7 @@ def rerank(
         base_url: Base URL of an OpenAI-compatible API.
         top_n: Return only the best `top_n` results. Default: all of them.
         get_text: Returns the text the model should read for a document.
-        max_retries: How many times to retry after a network error, an HTTP 429 or 5xx, or a malformed model reply.
+        max_retries: How many times to retry after a network error, a provider error with status 429, 5xx or None, or a malformed model reply.
         timeout: Seconds to wait for the provider to connect or to send more data, an `httpx.Timeout`, or None for no
             limit. It applies to each attempt, and replaces the timeout of a `client` you pass in.
         client: An `httpx.Client` to send the request with, for example to reuse connections or set a proxy. It is
