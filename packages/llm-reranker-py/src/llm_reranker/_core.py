@@ -262,6 +262,9 @@ def read_completion(response: httpx.Response) -> str:
         data = parse_json(body)
     except ValueError as error:
         raise RerankError("invalid_response", "The LLM provider returned a body that is not JSON.") from error
+    reply_error = _reply_error(data)
+    if reply_error is not None:
+        raise _provider_error_from_reply(reply_error, ProviderResponse(response.status_code, response.headers, body))
     try:
         content = data["choices"][0]["message"]["content"]
     except (LookupError, TypeError):
@@ -269,6 +272,37 @@ def read_completion(response: httpx.Response) -> str:
     if not isinstance(content, str):
         raise RerankError("invalid_response", "The LLM provider returned no message content.")
     return content
+
+
+def _reply_error(data: object) -> object | None:
+    """Finds an error that the provider reported inside a successful reply."""
+    if not isinstance(data, dict):
+        return None
+    choices = data.get("choices")
+    choice = choices[0] if isinstance(choices, list) and choices else None
+    errors: list[object] = [data.get("error"), choice.get("error") if isinstance(choice, dict) else None]
+    return next(filter(_has_details, errors), None)
+
+
+def _has_details(error: object) -> bool:
+    """Tells a real error from an empty one, such as `{}` or `{"message": "", "code": null}`."""
+    values = error.values() if isinstance(error, dict) else [error]
+    return any(value not in (None, "", 0, []) for value in values)
+
+
+def _provider_error_from_reply(error: object, response: ProviderResponse) -> RerankError:
+    status = None
+    if isinstance(error, dict):
+        code: object = error.get("code")
+        if isinstance(code, float) and math.isfinite(code) and code.is_integer():
+            status = int(code)
+            error = {**error, "code": status}  # So that the message says 429 and not 429.0.
+    return RerankError(
+        "provider_error",
+        f"The LLM provider reported an error: {to_json(error)[:ERROR_BODY_PREVIEW_LENGTH]}",
+        status=status,
+        response=response,
+    )
 
 
 def parse_scores(content: str, count: int) -> list[float]:

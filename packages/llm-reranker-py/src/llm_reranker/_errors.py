@@ -8,7 +8,7 @@ RerankErrorCode = Literal["missing_api_key", "provider_error", "invalid_response
 
 @dataclass(frozen=True)
 class ProviderResponse:
-    """Details of a non-2xx reply from the provider."""
+    """HTTP response details for a provider error."""
 
     status: int
     headers: httpx.Headers
@@ -19,11 +19,12 @@ class RerankError(Exception):
     """Raised when documents could not be reranked. `code` says why:
 
     - `missing_api_key`: no API key was passed and `GROQ_API_KEY` is not set.
-    - `provider_error`: the HTTP request failed or the provider answered with a non-2xx status.
+    - `provider_error`: the request failed or the provider reported an error in the status or body.
     - `invalid_response`: the model's reply was not valid JSON, or did not score every candidate exactly once with a
       number from 0 to 100.
 
-    `status` and `response` describe the provider's reply when it was a non-2xx one, and are None otherwise.
+    `status` holds the HTTP status or the numeric error code from a successful reply, and `response` holds the HTTP
+    reply when the request was answered; both are None for a network failure.
     `__cause__` holds the original exception, if there was one.
     """
 
